@@ -1,0 +1,54 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.22/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.22",
+  "version": "1.0.1",
+  "id": "${INSTANCE_IDENTITY_PRINCIPAL_ID}",
+  "developer": {
+    "name": "Geek Fujiwara",
+    "websiteUrl": "https://www.geekfujiwara.com",
+    "privacyUrl": "https://www.geekfujiwara.com",
+    "termsOfUseUrl": "https://www.geekfujiwara.com"
+  },
+  "name": {
+    "short": "Otto - Geek's AI assistant",
+    "full": "Otto - Geek's AI assistant"
+  },
+  "description": {
+    "short": "出張調整、会議設定、スケジュール最適化を行う利用者専属の AI 秘書エージェント。",
+    "full": "Executive Assistant Agent は、利用者専属の AI 秘書として活動するエージェントです。Outlook の予定表や組織情報を活用し、会議の日程調整、参加者とのスケジュール確認、出張計画の作成、移動時間を考慮した予定最適化を支援します。また、優先度や空き時間を考慮したスケジュール提案を行い、利用者が重要な業務に集中できるようサポートします。"
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "accentColor": "#4464ee",
+  "validDomains": [],
+  "webApplicationInfo": {
+    "id": "${INSTANCE_IDENTITY_PRINCIPAL_ID}",
+    "resource": "api://www.geekfujiwara.com"
+  },
+  "bots": [
+    {
+      "botId": "${INSTANCE_IDENTITY_PRINCIPAL_ID}",
+      "scopes": [
+        "personal",
+        "team",
+        "groupChat",
+        "copilot"
+      ],
+      "supportsFiles": true,
+      "isNotificationOnly": false
+    }
+  ],
+  "copilotAgents": {
+    "customEngineAgents": [
+      {
+        "id": "${INSTANCE_IDENTITY_PRINCIPAL_ID}",
+        "type": "bot",
+        "disclaimer": {
+          "text": "This agent uses AI. Please verify important information."
+        }
+      }
+    ]
+  }
+}
