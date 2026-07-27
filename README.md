@@ -12,6 +12,7 @@ Microsoft Foundry のエージェント **Otto**(Executive Assistant Agent)を�
 | `scripts/render.py` | テンプレートへ環境変数を注入して `agent.yaml` を生成 |
 | `scripts/deploy.py` | `agent.yaml` から新しいエージェントバージョンを Foundry へデプロイ |
 | `scripts/create_instance.py` | Agent Template からエージェントインスタンスを作成（SDK） |
+| `scripts/create_blueprint.py` | 共有可能な Agent Blueprint（マネージド ID）を作成・一覧表示 |
 | `scripts/sanitize.py` | 実値を持つ manifest を汎用化し、GitHub Secrets へ同期 |
 | `scripts/check_secrets.py` | ステージ済み差分に実値が混入していないか検査 |
 | `scripts/review_sanitization.py` | 決定論的なレビューゲート（秘匿化・汎用化を検査し Pass/Fail） |
@@ -116,6 +117,28 @@ python scripts/create_instance.py --name otto-sales --mode definition
 
 ID は `.env` / 環境変数（`AGENT_TEMPLATE_ID`, `BLUEPRINT_ID`,
 `FOUNDRY_PROJECT_ENDPOINT`）から解決され、コードには直書きしません。
+
+## Agent Blueprint の作成
+
+Blueprint（エージェントのマネージド ID）は
+[scripts/create_blueprint.py](scripts/create_blueprint.py) で作成します。
+
+```powershell
+python scripts/create_blueprint.py --name minions   # lifecycle=Manual で作成
+python scripts/create_blueprint.py --list           # 一覧
+python scripts/create_blueprint.py --name minions --show
+```
+
+- 本スクリプトが作る blueprint は **`lifecycle=Manual`** なので、複数のエージェントから共有できます。
+- エージェントが暗黙的に作る blueprint は `lifecycle=Auto` で、そのエージェント専用のため他から参照できません。
+- Blueprint は `azure-ai-projects` の操作グループに未公開のため、認証済みクライアントの
+  `send_request` で `/managedAgentIdentityBlueprints` を呼び出します（SDK ベース、ポータル操作なし）。
+
+作成した blueprint はそのままインスタンス作成に使えます。
+
+```powershell
+python scripts/create_instance.py --name <agent> --mode blueprint --blueprint-id minions
+```
 
 ## Teams アプリパッケージの作成（アイコン差し替え）
 
