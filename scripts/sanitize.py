@@ -4,20 +4,20 @@
 This reproduces, automatically, what was done by hand the first time:
 
 1. Read a source manifest that still contains real values
-   (default: agents/minions/agent.yaml — kept local, git-ignored).
+   (default: agents/kobito/agent.yaml — kept local, git-ignored).
 2. For every NAME=VALUE pair in .env, replace occurrences of VALUE in the
    manifest text with the ${NAME} placeholder.
 3. Optionally push each VALUE to GitHub Actions secrets via `gh secret set`.
 4. Write the generalized result to the template (default:
-   agents/minions/agent.template.yaml) and optionally `git add` it.
+   agents/kobito/agent.template.yaml) and optionally `git add` it.
 
 Intended to run from the pre-commit hook so that only the generalized,
 secret-free template is ever committed.
 
 Usage:
     python scripts/sanitize.py \
-        --source agents/minions/agent.yaml \
-        --template agents/minions/agent.template.yaml \
+        --source agents/kobito/agent.yaml \
+        --template agents/kobito/agent.template.yaml \
         --env .env --set-secrets --stage
 """
 from __future__ import annotations
@@ -56,8 +56,8 @@ def set_github_secret(name: str, value: str, repo: str | None) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", default="agents/minions/agent.yaml")
-    parser.add_argument("--template", default="agents/minions/agent.template.yaml")
+    parser.add_argument("--source", default="agents/kobito/agent.yaml")
+    parser.add_argument("--template", default="agents/kobito/agent.template.yaml")
     parser.add_argument("--env", default=".env")
     parser.add_argument("--repo", default=None, help="owner/repo for gh secret set")
     parser.add_argument("--set-secrets", action="store_true", help="push values to GitHub secrets")

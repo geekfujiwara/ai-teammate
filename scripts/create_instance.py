@@ -20,11 +20,11 @@ All identifiers come from environment variables / ``.env`` — nothing is
 hardcoded. See ``.env.example`` for the required names.
 
 Usage:
-    python scripts/create_instance.py --name minions-sales \\
+    python scripts/create_instance.py --name kobito-sales \\
         --template-id <manifest-id> --parameter region=japaneast
 
-    python scripts/create_instance.py --name minions-sales --mode definition \\
-        --definition agents/minions/agent.yaml
+    python scripts/create_instance.py --name kobito-sales --mode definition \\
+        --definition agents/kobito/agent.yaml
 """
 from __future__ import annotations
 
@@ -73,7 +73,7 @@ def main() -> int:
     parser.add_argument("--mode", choices=("manifest", "definition", "blueprint"), default="manifest")
     parser.add_argument("--template-id", help="Template/manifest id (default: $AGENT_TEMPLATE_ID).")
     parser.add_argument("--blueprint-id", help="Blueprint id (default: $BLUEPRINT_ID).")
-    parser.add_argument("--definition", default="agents/minions/agent.yaml",
+    parser.add_argument("--definition", default="agents/kobito/agent.yaml",
                         help="Manifest file supplying the definition in definition/blueprint mode.")
     parser.add_argument("--description")
     parser.add_argument("--parameter", action="append", default=[], metavar="KEY=VALUE",

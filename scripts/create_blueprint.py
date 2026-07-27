@@ -11,9 +11,9 @@ multiple agents. Auto-lifecycle blueprints (created implicitly by an agent) are
 owned by that agent and cannot be referenced by another one.
 
 Usage:
-    python scripts/create_blueprint.py --name minions
+    python scripts/create_blueprint.py --name kobito
     python scripts/create_blueprint.py --list
-    python scripts/create_blueprint.py --name minions --show
+    python scripts/create_blueprint.py --name kobito --show
 """
 from __future__ import annotations
 

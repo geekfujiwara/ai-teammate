@@ -1,6 +1,6 @@
-# ai-teammate — minions Foundry エージェント
+# ai-teammate — kobito Foundry エージェント
 
-Microsoft Foundry の **minions** エージェントを SDK ベースで CI/CD デプロイし、
+Microsoft Foundry の **kobito** エージェントを SDK ベースで CI/CD デプロイし、
 Teams / Microsoft 365 Copilot に公開するためのリポジトリです。
 
 秘匿値（サブスクリプション ID・各種 GUID・エンドポイント）は **GitHub Secrets と
@@ -10,15 +10,15 @@ Teams / Microsoft 365 Copilot に公開するためのリポジトリです。
 
 | パス | 説明 |
 | --- | --- |
-| `agents/minions/agent.template.yaml` | `${VAR}` プレースホルダー入りのエージェント定義（コミット対象） |
-| `agents/minions/agent.yaml` | レンダリング後の実ファイル（**Git 管理外**・実値を含む） |
+| `agents/kobito/agent.template.yaml` | `${VAR}` プレースホルダー入りのエージェント定義（コミット対象） |
+| `agents/kobito/agent.yaml` | レンダリング後の実ファイル（**Git 管理外**・実値を含む） |
 | `teams/manifest.template.json` | Teams アプリ manifest のテンプレート（`${VAR}` 入り・コミット対象） |
-| `minions.png` | エージェントアイコンの元画像 |
+| `kobito.png` | エージェントアイコンの元画像 |
 | `scripts/render.py` | テンプレートへ環境変数を注入して `agent.yaml` を生成 |
 | `scripts/deploy.py` | `agent.yaml` から新しいエージェントバージョンを Foundry へデプロイ |
 | `scripts/create_blueprint.py` | 共有可能な Agent Blueprint（マネージド ID）を作成・一覧表示 |
 | `scripts/create_instance.py` | Agent Template からエージェントインスタンスを作成 |
-| `scripts/build_teams_package.py` | manifest をレンダリングし `minions.png` からアイコンを生成して ZIP 化 |
+| `scripts/build_teams_package.py` | manifest をレンダリングし `kobito.png` からアイコンを生成して ZIP 化 |
 | `scripts/sanitize.py` | 実値を持つ manifest を汎用化し、GitHub Secrets へ同期 |
 | `scripts/check_secrets.py` | ステージ済み差分に実値が混入していないか検査 |
 | `scripts/review_sanitization.py` | 決定論的なレビューゲート（秘匿化・汎用化を検査し Pass/Fail） |
@@ -36,8 +36,14 @@ Teams / Microsoft 365 Copilot に公開するためのリポジトリです。
 | `FOUNDRY_PROJECT_ENDPOINT` | ○ | Foundry プロジェクトのエンドポイント |
 | `INSTANCE_IDENTITY_PRINCIPAL_ID` / `INSTANCE_IDENTITY_CLIENT_ID` | ○ | エージェントのマネージド ID |
 | `BLUEPRINT_PRINCIPAL_ID` / `BLUEPRINT_CLIENT_ID` / `AGENT_GUID` | ○ | blueprint とエージェントの識別子 |
-| `MINIONS_IDENTITY_CLIENT_ID` / `MINIONS_BOT_NAME` | ○ | Teams 公開（botId / Bot Service 名） |
-| `AGENT_NAME` / `BLUEPRINT_ID` | — | 公開識別子（`minions`）。秘匿対象外 |
+| `KOBITO_IDENTITY_CLIENT_ID` / `KOBITO_BOT_NAME` | ○ | Teams 公開（botId / Bot Service 名） |
+| `A365_AGENT_BLUEPRINT_ID` | ○ | Agent 365 の Agent Identity Blueprint（GUID）。設定するとインストールごとに専用の Entra Agent ID を持つインスタンスが作られる |
+| `AGENT_NAME` / `BLUEPRINT_ID` | — | 公開識別子（`kobito`）。秘匿対象外 |
+
+> **注意:** Foundry の `BLUEPRINT_ID`（マネージド ID の設計図）と
+> `A365_AGENT_BLUEPRINT_ID`（Agent 365 のインスタンス化用）は**別物**です。
+> 後者は `a365 setup blueprint -n kobito` で作成し、未設定の場合
+> `scripts/build_teams_package.py` は共有エージェント用パッケージを生成します。
 
 ## ローカルでのレンダリング
 
@@ -55,7 +61,7 @@ python scripts/render.py
 `.githooks/pre-commit`（`git config core.hooksPath .githooks` で有効化）が
 次を自動実行します。
 
-1. `agents/minions/agent.yaml` を汎用化して `agent.template.yaml` を再生成
+1. `agents/kobito/agent.yaml` を汎用化して `agent.template.yaml` を再生成
 2. 実値を GitHub Secrets へ同期
 3. テンプレートをステージ
 4. ステージ済み差分に実値が残っていないか検査（残っていればコミットを中止）
@@ -87,9 +93,9 @@ Blueprint（エージェントのマネージド ID）は
 [scripts/create_blueprint.py](scripts/create_blueprint.py) で作成します。
 
 ```powershell
-python scripts/create_blueprint.py --name minions   # lifecycle=Manual で作成
+python scripts/create_blueprint.py --name kobito   # lifecycle=Manual で作成
 python scripts/create_blueprint.py --list           # 一覧
-python scripts/create_blueprint.py --name minions --show
+python scripts/create_blueprint.py --name kobito --show
 ```
 
 - 本スクリプトが作る blueprint は **`lifecycle=Manual`** なので、複数のエージェントから共有できます。
@@ -101,13 +107,13 @@ python scripts/create_blueprint.py --name minions --show
 
 ```powershell
 # 公開済み manifest（テンプレート）ID とパラメーターから作成
-python scripts/create_instance.py --name minions-sales --template-id <manifest-id> --parameter region=japaneast
+python scripts/create_instance.py --name kobito-sales --template-id <manifest-id> --parameter region=japaneast
 
 # blueprint を参照して作成
-python scripts/create_instance.py --name minions-sales --mode blueprint --blueprint-id minions
+python scripts/create_instance.py --name kobito-sales --mode blueprint --blueprint-id kobito
 
 # テンプレート定義を複製して独立したエージェントを作成
-python scripts/create_instance.py --name minions-sales --mode definition
+python scripts/create_instance.py --name kobito-sales --mode definition
 ```
 
 | モード | SDK API | 用途 |
@@ -120,38 +126,38 @@ python scripts/create_instance.py --name minions-sales --mode definition
 
 ```powershell
 # 1. blueprint（共有可能・lifecycle=Manual）
-python scripts/create_blueprint.py --name minions
+python scripts/create_blueprint.py --name kobito
 
 # 2. blueprint を参照するエージェント
-python scripts/create_instance.py --name minions --mode blueprint --blueprint-id minions
+python scripts/create_instance.py --name kobito --mode blueprint --blueprint-id kobito
 
 # 3. Azure Bot Service（msaAppId = エージェントの instance identity client id）
-az bot create --resource-group $env:AZURE_RESOURCE_GROUP --name $env:MINIONS_BOT_NAME `
-  --app-type SingleTenant --appid $env:MINIONS_IDENTITY_CLIENT_ID --tenant-id $env:AZURE_TENANT_ID `
-  --endpoint "$env:FOUNDRY_PROJECT_ENDPOINT/agents/minions/endpoint/protocols/activityprotocol?api-version=2025-11-15-preview" `
+az bot create --resource-group $env:AZURE_RESOURCE_GROUP --name $env:KOBITO_BOT_NAME `
+  --app-type SingleTenant --appid $env:KOBITO_IDENTITY_CLIENT_ID --tenant-id $env:AZURE_TENANT_ID `
+  --endpoint "$env:FOUNDRY_PROJECT_ENDPOINT/agents/kobito/endpoint/protocols/activityprotocol?api-version=2025-11-15-preview" `
   --sku S1
 
 # 4. Teams チャネルを有効化
-az bot msteams create --resource-group $env:AZURE_RESOURCE_GROUP --name $env:MINIONS_BOT_NAME
+az bot msteams create --resource-group $env:AZURE_RESOURCE_GROUP --name $env:KOBITO_BOT_NAME
 
-# 5. Teams アプリパッケージ（アイコンは minions.png）
+# 5. Teams アプリパッケージ（アイコンは kobito.png）
 python scripts/build_teams_package.py
 ```
 
 ```mermaid
 flowchart LR
-    A[minions blueprint<br/>lifecycle=Manual] --> B[minions エージェント]
+    A[kobito blueprint<br/>lifecycle=Manual] --> B[kobito エージェント]
     B --> C[Azure Bot Service<br/>msaAppId = instance identity]
     C --> D[MSTeams チャネル]
     D --> E[Teams アプリ manifest<br/>botId = msaAppId]
     E --> F[Teams 管理センターへアップロード]
 ```
 
-- `color.png`（192x192）と `outline.png`（32x32・白シルエット）を `minions.png` から自動生成
-- 出力 `teams/minions-teams-app.zip` は実値を含むため **Git 管理外**
+- `color.png`（192x192）と `outline.png`（32x32・白シルエット）を `kobito.png` から自動生成
+- 出力 `teams/kobito-teams-app.zip` は実値を含むため **Git 管理外**
 - Teams 管理センター > アプリを管理 > アップロード で登録し、組織向けのアクセス許可を設定
 
-Teams で **minions** をクリックすると、利用者ごとに専用のエージェントセッション
+Teams で **kobito** をクリックすると、利用者ごとに専用のエージェントセッション
 （インスタンス）が開始されます。blueprint が `lifecycle=Manual` のため、同じ
 blueprint を参照する別のエージェントを追加で作成することもできます。
 

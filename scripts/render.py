@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render agents/minions/agent.template.yaml into a concrete agent.yaml.
+"""Render agents/kobito/agent.template.yaml into a concrete agent.yaml.
 
 Placeholders use ${VAR} syntax and are substituted from environment variables.
 Fails fast if any required variable is missing so secrets are never left as
@@ -7,8 +7,8 @@ literal placeholders in the deployed manifest.
 
 Usage:
     python scripts/render.py \
-        --template agents/minions/agent.template.yaml \
-        --output agents/minions/agent.yaml
+        --template agents/kobito/agent.template.yaml \
+        --output agents/kobito/agent.yaml
 """
 from __future__ import annotations
 
@@ -45,12 +45,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--template",
-        default="agents/minions/agent.template.yaml",
+        default="agents/kobito/agent.template.yaml",
         help="Path to the template YAML.",
     )
     parser.add_argument(
         "--output",
-        default="agents/minions/agent.yaml",
+        default="agents/kobito/agent.yaml",
         help="Path to write the rendered YAML.",
     )
     args = parser.parse_args()

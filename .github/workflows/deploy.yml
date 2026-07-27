@@ -1,4 +1,4 @@
-name: Deploy minions agent to Foundry
+name: Deploy kobito agent to Foundry
 
 # On push to main (after PR review/merge): render the manifest from GitHub
 # Secrets, then deploy a new agent version to the Foundry project.
@@ -20,7 +20,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: deploy-minions
+  group: deploy-kobito
   cancel-in-progress: false
 
 jobs:
@@ -36,6 +36,7 @@ jobs:
       BLUEPRINT_PRINCIPAL_ID: ${{ secrets.BLUEPRINT_PRINCIPAL_ID }}
       BLUEPRINT_CLIENT_ID: ${{ secrets.BLUEPRINT_CLIENT_ID }}
       AGENT_GUID: ${{ secrets.AGENT_GUID }}
+      A365_AGENT_BLUEPRINT_ID: ${{ secrets.A365_AGENT_BLUEPRINT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -43,14 +44,14 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - name: Render agent.yaml from template + secrets
-        run: python scripts/render.py --template agents/minions/agent.template.yaml --output agents/minions/agent.yaml
+        run: python scripts/render.py --template agents/kobito/agent.template.yaml --output agents/kobito/agent.yaml
       - name: Validate YAML
-        run: python -c "import yaml; yaml.safe_load(open('agents/minions/agent.yaml',encoding='utf-8')); print('agent.yaml is valid YAML')"
+        run: python -c "import yaml; yaml.safe_load(open('agents/kobito/agent.yaml',encoding='utf-8')); print('agent.yaml is valid YAML')"
       - name: Upload rendered manifest
         uses: actions/upload-artifact@v4
         with:
-          name: minions-agent-manifest
-          path: agents/minions/agent.yaml
+          name: kobito-agent-manifest
+          path: agents/kobito/agent.yaml
           retention-days: 7
 
   deploy:
@@ -73,6 +74,7 @@ jobs:
       BLUEPRINT_PRINCIPAL_ID: ${{ secrets.BLUEPRINT_PRINCIPAL_ID }}
       BLUEPRINT_CLIENT_ID: ${{ secrets.BLUEPRINT_CLIENT_ID }}
       AGENT_GUID: ${{ secrets.AGENT_GUID }}
+      A365_AGENT_BLUEPRINT_ID: ${{ secrets.A365_AGENT_BLUEPRINT_ID }}
       FOUNDRY_PROJECT_ENDPOINT: ${{ secrets.FOUNDRY_PROJECT_ENDPOINT }}
     steps:
       - uses: actions/checkout@v4
@@ -81,7 +83,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - name: Render agent.yaml from template + secrets
-        run: python scripts/render.py --template agents/minions/agent.template.yaml --output agents/minions/agent.yaml
+        run: python scripts/render.py --template agents/kobito/agent.template.yaml --output agents/kobito/agent.yaml
       - name: Azure login (OIDC)
         uses: azure/login@v2
         with:
@@ -89,4 +91,4 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Deploy new agent version to Foundry
-        run: python scripts/deploy.py --manifest agents/minions/agent.yaml
+        run: python scripts/deploy.py --manifest agents/kobito/agent.yaml
