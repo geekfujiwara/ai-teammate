@@ -14,11 +14,11 @@ command -v "$PY" >/dev/null 2>&1 || PY="python3"
 
 # 1. If a local manifest with real values exists, generalize it into the
 #    template, push the real values to GitHub secrets, and stage the template.
-if [ -f agents/minions/agent.yaml ] && [ -f .env ]; then
+if [ -f agents/kobito/agent.yaml ] && [ -f .env ]; then
   echo "[pre-commit] Generalizing manifest and syncing GitHub secrets..."
   "$PY" scripts/sanitize.py \
-    --source agents/minions/agent.yaml \
-    --template agents/minions/agent.template.yaml \
+    --source agents/kobito/agent.yaml \
+    --template agents/kobito/agent.template.yaml \
     --env .env --set-secrets --stage
 fi
 

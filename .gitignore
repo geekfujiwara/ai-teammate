@@ -9,6 +9,17 @@ agents/**/agent.yaml
 # Built Teams app packages (contain resolved identifiers — never commit)
 teams/*.zip
 
+# Agent 365 CLI (a365) — token caches, credentials and generated config.
+# The MSAL cache holds refresh tokens; a365.generated.config.json holds the
+# blueprint IDs and client secret. Never commit any of these.
+.a365/
+a365.config.json
+a365.generated.config.json
+auth-token.json
+*token-cache*
+*.token.json
+a365.log
+
 # Python
 .venv/
 __pycache__/
@@ -17,3 +28,4 @@ __pycache__/
 # OS
 .DS_Store
 Thumbs.db
+a365-*.log

@@ -1,9 +1,9 @@
 metadata: {}
 object: agent.version
-id: minions:1
-name: minions
+id: kobito:1
+name: kobito
 version: '1'
-description: Minions - shared executive assistant agent published to Teams
+description: Kobito - shared executive assistant agent published to Teams
 created_at: 1785148228
 definition:
   kind: prompt
@@ -191,5 +191,5 @@ blueprint:
   client_id: ${BLUEPRINT_CLIENT_ID}
 blueprint_reference:
   type: ManagedAgentIdentityBlueprint
-  blueprint_id: minions
+  blueprint_id: kobito
 agent_guid: ${AGENT_GUID}

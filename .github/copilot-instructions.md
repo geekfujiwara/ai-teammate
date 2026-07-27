@@ -1,8 +1,8 @@
-# GitHub Copilot instructions — ai-teammate (minions Foundry agent)
+# GitHub Copilot instructions — ai-teammate (kobito Foundry agent)
 
 ## プロジェクト概要
-- Microsoft Foundry の **minions** エージェントを **SDK ベース（`azure-ai-projects`）** で CI/CD デプロイするリポジトリ。
-- `minions` は共有可能な **Agent Blueprint**（`lifecycle=Manual`）を参照し、Azure Bot Service 経由で Teams / M365 Copilot に公開される。
+- Microsoft Foundry の **kobito** エージェントを **SDK ベース（`azure-ai-projects`）** で CI/CD デプロイするリポジトリ。
+- `kobito` は共有可能な **Agent Blueprint**（`lifecycle=Manual`）を参照し、Azure Bot Service 経由で Teams / M365 Copilot に公開される。
 - 実値（サブスクリプション ID・各種 GUID・接続情報）は **GitHub Secrets とローカル `.env` のみ**に保持。コミットするのは汎用化済みテンプレートだけ。
 - エージェント開発・デプロイ・Teams 反映は **Playwright（ポータル操作）を使わず、SDK / REST ベース**で行う。
 - コミット → PR → レビュー → main マージ → GitHub Actions で Foundry へ `create_version`。既定の「常に最新を使用」により新バージョンが Teams / M365 Copilot に自動配信される。
