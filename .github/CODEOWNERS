@@ -1,0 +1,5 @@
+# Require review from the repository owner on agent and pipeline changes.
+*                       @geekfujiwara
+/agents/                @geekfujiwara
+/scripts/               @geekfujiwara
+/.github/workflows/     @geekfujiwara

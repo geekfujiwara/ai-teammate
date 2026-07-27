@@ -1,17 +1,27 @@
-name: Render Otto agent manifest
+name: Deploy Otto agent to Foundry
 
-# 手動実行で Secrets から実値を注入して agent.yaml をレンダリングし、
-# アーティファクトとして出力します。実デプロイ手順は末尾コメントを参照。
+# On push to main (after PR review/merge): render the manifest from GitHub
+# Secrets, then deploy a new agent version to the Foundry project.
+# The deploy job targets the `production` environment, which is configured
+# with required reviewers so a human must approve before deployment runs.
 on:
-  workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - "agents/**"
       - "scripts/render.py"
+      - "scripts/deploy.py"
+      - "requirements.txt"
       - ".github/workflows/deploy.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-otto
+  cancel-in-progress: false
 
 jobs:
   render:
@@ -29,17 +39,14 @@ jobs:
       AGENT_GUID: ${{ secrets.AGENT_GUID }}
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
+      - run: pip install -r requirements.txt
       - name: Render agent.yaml from template + secrets
         run: python scripts/render.py --template agents/Otto/agent.template.yaml --output agents/Otto/agent.yaml
-
       - name: Validate YAML
-        run: python -c "import yaml,sys; yaml.safe_load(open('agents/Otto/agent.yaml',encoding='utf-8')); print('agent.yaml is valid YAML')"
-
+        run: python -c "import yaml; yaml.safe_load(open('agents/Otto/agent.yaml',encoding='utf-8')); print('agent.yaml is valid YAML')"
       - name: Upload rendered manifest
         uses: actions/upload-artifact@v4
         with:
@@ -47,23 +54,41 @@ jobs:
           path: agents/Otto/agent.yaml
           retention-days: 7
 
-  # --- 実デプロイを有効化する場合の例 ---------------------------------------
-  # デプロイ先へ反映するには、OIDC ベースの Azure ログインを追加し、
-  # レンダリング済み agent.yaml を Foundry プロジェクトへ適用します。
-  # 追加で必要な Secrets: AZURE_CLIENT_ID / AZURE_TENANT_ID
-  #
-  #   permissions:
-  #     id-token: write
-  #     contents: read
-  #
-  #   - uses: azure/login@v2
-  #     with:
-  #       client-id: ${{ secrets.AZURE_CLIENT_ID }}
-  #       tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-  #       subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-  #
-  #   - name: Deploy agent version to Foundry project
-  #     run: |
-  #       # 例: az ml / az rest による Foundry Agents API 呼び出し、または
-  #       #     azure-ai-projects SDK を用いたエージェントバージョン作成。
-  #       echo "TODO: apply agents/Otto/agent.yaml to the target project"
+  deploy:
+    needs: render
+    runs-on: ubuntu-latest
+    # Enable by setting the repository variable DEPLOY_ENABLED=true once the
+    # Azure OIDC secrets (AZURE_CLIENT_ID / AZURE_TENANT_ID) and
+    # FOUNDRY_PROJECT_ENDPOINT are in place.
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    # Review gate: the `production` environment gates this job. On plans that
+    # support it, add required reviewers to make deployment wait for approval.
+    environment: production
+    env:
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      AZURE_RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
+      AZURE_AI_ACCOUNT: ${{ secrets.AZURE_AI_ACCOUNT }}
+      AZURE_AI_PROJECT: ${{ secrets.AZURE_AI_PROJECT }}
+      INSTANCE_IDENTITY_PRINCIPAL_ID: ${{ secrets.INSTANCE_IDENTITY_PRINCIPAL_ID }}
+      INSTANCE_IDENTITY_CLIENT_ID: ${{ secrets.INSTANCE_IDENTITY_CLIENT_ID }}
+      BLUEPRINT_PRINCIPAL_ID: ${{ secrets.BLUEPRINT_PRINCIPAL_ID }}
+      BLUEPRINT_CLIENT_ID: ${{ secrets.BLUEPRINT_CLIENT_ID }}
+      BLUEPRINT_ID: ${{ secrets.BLUEPRINT_ID }}
+      AGENT_GUID: ${{ secrets.AGENT_GUID }}
+      FOUNDRY_PROJECT_ENDPOINT: ${{ secrets.FOUNDRY_PROJECT_ENDPOINT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Render agent.yaml from template + secrets
+        run: python scripts/render.py --template agents/Otto/agent.template.yaml --output agents/Otto/agent.yaml
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy new agent version to Foundry
+        run: python scripts/deploy.py --manifest agents/Otto/agent.yaml
