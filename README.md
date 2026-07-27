@@ -11,6 +11,7 @@ Microsoft Foundry のエージェント **Otto**(Executive Assistant Agent)を�
 | `agents/Otto/agent.yaml` | レンダリング後の実ファイル（**Git 管理外**・実値を含む） |
 | `scripts/render.py` | テンプレートへ環境変数を注入して `agent.yaml` を生成 |
 | `scripts/deploy.py` | `agent.yaml` から新しいエージェントバージョンを Foundry へデプロイ |
+| `scripts/create_instance.py` | Agent Template からエージェントインスタンスを作成（SDK） |
 | `scripts/sanitize.py` | 実値を持つ manifest を汎用化し、GitHub Secrets へ同期 |
 | `scripts/check_secrets.py` | ステージ済み差分に実値が混入していないか検査 |
 | `scripts/review_sanitization.py` | 決定論的なレビューゲート（秘匿化・汎用化を検査し Pass/Fail） |
@@ -93,6 +94,28 @@ CI/CD により適用されます。ポータルの Playwright 操作は使い�
 Microsoft 365 Copilot に発行済みで、既定の「常に最新を使用」により
 `deploy.py` が作成した新バージョンが自動的に配信されます（Teams アプリ管理から
 インスタンス作成可能）。エージェントアイコンには [otto.png](otto.png) を使用します。
+
+## Agent Template からインスタンスを作成
+
+[scripts/create_instance.py](scripts/create_instance.py) が Foundry SDK
+（`azure-ai-projects`）でテンプレートからエージェントインスタンスを作成します。
+
+```powershell
+# 公開済み manifest（テンプレート）ID とパラメーターから作成
+python scripts/create_instance.py --name otto-sales --template-id <manifest-id> --parameter region=japaneast
+
+# テンプレート定義を複製して独立したエージェントを作成
+python scripts/create_instance.py --name otto-sales --mode definition
+```
+
+| モード | SDK API | 用途 |
+| --- | --- | --- |
+| `manifest` | `agents.create_version_from_manifest` | 公開済みテンプレート ID + パラメーター値で作成 |
+| `definition` | `agents.create_version` | テンプレート定義を複製（blueprint が `Lifecycle=Auto` の場合はこちら） |
+| `blueprint` | `agents.create_version(blueprint_reference=...)` | blueprint を共有（`Lifecycle=Manual` が必要） |
+
+ID は `.env` / 環境変数（`AGENT_TEMPLATE_ID`, `BLUEPRINT_ID`,
+`FOUNDRY_PROJECT_ENDPOINT`）から解決され、コードには直書きしません。
 
 ## Teams アプリパッケージの作成（アイコン差し替え）
 
