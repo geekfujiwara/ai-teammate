@@ -15,7 +15,7 @@ Auth: uses DefaultAzureCredential, which supports azure/login (OIDC) in CI,
 Azure CLI locally, managed identity, and environment credentials.
 
 Usage:
-    python scripts/deploy.py --manifest agents/Otto/agent.yaml
+    python scripts/deploy.py --manifest agents/minions/agent.yaml
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--manifest",
-        default="agents/Otto/agent.yaml",
+        default="agents/minions/agent.yaml",
         help="Path to the rendered agent manifest (YAML).",
     )
     args = parser.parse_args()

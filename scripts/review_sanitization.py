@@ -30,6 +30,7 @@ from pathlib import Path
 GUID = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b")
 ZERO_GUID = re.compile(r"^0+(-0+)*$")
 SUBSCRIPTION_PATH = re.compile(r"/subscriptions/[0-9a-fA-F-]{36}/resourceGroups/", re.IGNORECASE)
+TEAMS_TEMPLATE = re.compile(r"teams/.+\.template\.json")
 
 
 def tracked_files() -> list[str]:
@@ -61,7 +62,7 @@ def main() -> int:
         f for f in files
         if f.endswith(".env.example")
         or re.fullmatch(r"agents/.+/agent(\.template)?\.yaml", f)
-        or f == "teams/manifest.template.json"
+        or TEAMS_TEMPLATE.fullmatch(f)
     ]
     for f in scan_targets:
         text = Path(f).read_text(encoding="utf-8", errors="replace")
@@ -78,7 +79,7 @@ def main() -> int:
 
     # Rule 4: templates must be generalized.
     for f in files:
-        if re.fullmatch(r"agents/.+/agent\.template\.yaml", f) or f == "teams/manifest.template.json":
+        if re.fullmatch(r"agents/.+/agent\.template\.yaml", f) or TEAMS_TEMPLATE.fullmatch(f):
             text = Path(f).read_text(encoding="utf-8", errors="replace")
             if "${" not in text:
                 failures.append(f"{f}: no ${{VAR}} placeholders found; template is not generalized.")
