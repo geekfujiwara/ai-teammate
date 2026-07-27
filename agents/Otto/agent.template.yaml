@@ -1,10 +1,14 @@
 metadata:
   logo: Avatar_Default.svg
   description: ""
+  modified_at: "1785140744"
   microsoft.voice-live.enabled: "false"
 object: agent.version
+id: Otto:4
 name: Otto
+version: "4"
 description: ""
+created_at: 1785140751
 definition:
   kind: prompt
   model: model-router
@@ -123,7 +127,7 @@ draft: false
 status: active
 instance_identity:
   principal_id: ${INSTANCE_IDENTITY_PRINCIPAL_ID}
-  client_id: ${INSTANCE_IDENTITY_CLIENT_ID}
+  client_id: ${INSTANCE_IDENTITY_PRINCIPAL_ID}
 blueprint:
   principal_id: ${BLUEPRINT_PRINCIPAL_ID}
   client_id: ${BLUEPRINT_CLIENT_ID}

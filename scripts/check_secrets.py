@@ -36,9 +36,8 @@ def staged_diff() -> str:
         ["git", "diff", "--cached", "--no-color"],
         check=True,
         capture_output=True,
-        text=True,
     )
-    return result.stdout
+    return result.stdout.decode("utf-8", errors="replace")
 
 
 def main() -> int:

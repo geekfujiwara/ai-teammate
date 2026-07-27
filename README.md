@@ -13,9 +13,12 @@ Microsoft Foundry のエージェント **Otto**(Executive Assistant Agent)を�
 | `scripts/deploy.py` | `agent.yaml` から新しいエージェントバージョンを Foundry へデプロイ |
 | `scripts/sanitize.py` | 実値を持つ manifest を汎用化し、GitHub Secrets へ同期 |
 | `scripts/check_secrets.py` | ステージ済み差分に実値が混入していないか検査 |
+| `scripts/review_sanitization.py` | 決定論的なレビューゲート（秘匿化・汎用化を検査し Pass/Fail） |
 | `.githooks/pre-commit` | コミット時に汎用化・秘匿化・Secrets 同期・漏洩検査を実行 |
 | `.env.example` | 必要な変数の一覧（`.env` にコピーして使用） |
-| `.github/workflows/deploy.yml` | render → 承認ゲート → Foundry へデプロイ |
+| `.github/copilot-instructions.md` | レビュー担当 Copilot エージェントのカスタム指示 |
+| `.github/workflows/review.yml` | PR で `sanitization-review` を必須チェックとして実行 |
+| `.github/workflows/deploy.yml` | render → 承認 → Foundry へデプロイ（新版は Teams/M365 に自動配信） |
 
 ## 秘匿化・汎用化した値
 
@@ -61,6 +64,15 @@ git config core.hooksPath .githooks
 
 これにより「汎用化 → 秘匿化 → Secrets 追加 → コミット」がコミット操作だけで完結します。
 
+## レビュープロセス（GitHub Copilot レビューエージェント）
+
+PR では次の 2 段でレビューします。
+
+- **決定論チェック `sanitization-review`**: [scripts/review_sanitization.py](scripts/review_sanitization.py) が秘匿化・汎用化を機械的に検査し、実値混入やテンプレート未汎用化があれば Fail。必須ステータスチェックとして merge をブロックします。
+- **Copilot レビューエージェント**: [.github/copilot-instructions.md](.github/copilot-instructions.md) のルーブリックに従い、GitHub Copilot が PR で秘匿化・汎用化を定性レビュー。問題なければ承認します。
+
+両方が問題なければレビュー Pass → main へマージ。
+
 ## デプロイ／レビューの流れ
 
 ```mermaid
@@ -68,11 +80,17 @@ flowchart LR
     A[agent.yaml 編集] --> B[git commit]
     B -->|pre-commit| C[汎用化+Secrets同期+検査]
     C --> D[PR 作成]
-    D -->|レビュー承認| E[main へマージ]
-    E --> F[GitHub Actions: render]
-    F --> G{production 承認}
-    G -->|承認| H[Foundry へ create_version]
+    D --> E[sanitization-review + Copilot レビュー]
+    E -->|Pass| F[main へマージ]
+    F --> G[GitHub Actions: deploy.py で create_version（SDK）]
+    G --> H[常に最新を使用 → Teams/M365 に自動配信]
 ```
+
+エージェント開発・Teams 反映は **SDK ベース**（`azure-ai-projects`）で、コミット →
+CI/CD により適用されます。ポータルの Playwright 操作は使いません。Otto は Teams &
+Microsoft 365 Copilot に発行済みで、既定の「常に最新を使用」により
+`deploy.py` が作成した新バージョンが自動的に配信されます（Teams アプリ管理から
+インスタンス作成可能）。エージェントアイコンには [otto.png](otto.png) を使用します。
 
 ## デプロイに必要な追加 Secrets
 

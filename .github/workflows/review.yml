@@ -1,0 +1,24 @@
+name: Sanitization review
+
+# Runs on every pull request and push. The `sanitization-review` job is the
+# deterministic gate behind the review process: it must pass before merge.
+# GitHub Copilot code review (using .github/copilot-instructions.md) provides
+# the qualitative review of secret-hiding / generalization on the PR.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  sanitization-review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Review secret-hiding and generalization
+        run: python scripts/review_sanitization.py

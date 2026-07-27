@@ -72,6 +72,10 @@ def main() -> int:
     ):
         version = project_client.agents.create_version(**create_kwargs)
         print(f"Deployed agent '{version.name}' version '{version.version}' (id: {version.id})")
+        # With the agent endpoint set to "always use latest" (default), this
+        # new version is automatically served to Microsoft 365 Copilot and
+        # Teams — no Playwright / portal step required.
+        print("Active version selector 'always use latest' serves this version to Teams/M365.")
 
     return 0
 
