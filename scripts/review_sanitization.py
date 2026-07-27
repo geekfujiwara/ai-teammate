@@ -7,11 +7,13 @@ are violated, so the review can only Pass when the repo is clean.
 
 Rules enforced:
   1. `.env` must not be tracked (only `.env.example`).
-  2. Rendered manifests `agents/**/agent.yaml` must not be tracked.
-  3. Agent templates and `.env.example` must not contain real GUIDs or
-     `/subscriptions/<guid>/...` ARM paths (all-zero placeholder GUIDs allowed).
-  4. `agents/**/agent.template.yaml` must be generalized: it must use `${VAR}`
-     placeholders and must not embed a real subscription ARM path.
+  2. Rendered manifests `agents/**/agent.yaml` and built Teams packages
+     `teams/*.zip` must not be tracked.
+  3. Agent templates, the Teams manifest template and `.env.example` must not
+     contain real GUIDs or `/subscriptions/<guid>/...` ARM paths (all-zero
+     placeholder GUIDs allowed).
+  4. `agents/**/agent.template.yaml` and `teams/manifest.template.json` must be
+     generalized: they must use `${VAR}` placeholders.
 
 The script never hardcodes real secret values; it matches by pattern only.
 
@@ -47,16 +49,19 @@ def main() -> int:
     if ".env" in files:
         failures.append(".env is tracked; it must be git-ignored (only .env.example is allowed).")
 
-    # Rule 2: rendered manifests not tracked.
+    # Rule 2: rendered manifests / built packages not tracked.
     for f in files:
         if re.fullmatch(r"agents/.+/agent\.yaml", f):
             failures.append(f"Rendered manifest is tracked: {f} (must be git-ignored).")
+        if re.fullmatch(r"teams/.+\.zip", f):
+            failures.append(f"Built Teams package is tracked: {f} (must be git-ignored).")
 
     # Rules 3 & 4: scan sensitive text files.
     scan_targets = [
         f for f in files
         if f.endswith(".env.example")
         or re.fullmatch(r"agents/.+/agent(\.template)?\.yaml", f)
+        or f == "teams/manifest.template.json"
     ]
     for f in scan_targets:
         text = Path(f).read_text(encoding="utf-8", errors="replace")
@@ -71,9 +76,9 @@ def main() -> int:
                 failures.append(f"{f}: contains a real GUID '{m.group(0)}' (generalize to a ${{VAR}} placeholder).")
                 break
 
-    # Rule 4: template must be generalized.
+    # Rule 4: templates must be generalized.
     for f in files:
-        if re.fullmatch(r"agents/.+/agent\.template\.yaml", f):
+        if re.fullmatch(r"agents/.+/agent\.template\.yaml", f) or f == "teams/manifest.template.json":
             text = Path(f).read_text(encoding="utf-8", errors="replace")
             if "${" not in text:
                 failures.append(f"{f}: no ${{VAR}} placeholders found; template is not generalized.")

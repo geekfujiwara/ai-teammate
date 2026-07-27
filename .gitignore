@@ -6,6 +6,9 @@
 # Rendered manifests (contain resolved secrets — never commit)
 agents/**/agent.yaml
 
+# Built Teams app packages (contain resolved identifiers — never commit)
+teams/*.zip
+
 # Python
 .venv/
 __pycache__/

@@ -14,6 +14,8 @@ Microsoft Foundry のエージェント **Otto**(Executive Assistant Agent)を�
 | `scripts/sanitize.py` | 実値を持つ manifest を汎用化し、GitHub Secrets へ同期 |
 | `scripts/check_secrets.py` | ステージ済み差分に実値が混入していないか検査 |
 | `scripts/review_sanitization.py` | 決定論的なレビューゲート（秘匿化・汎用化を検査し Pass/Fail） |
+| `teams/manifest.template.json` | Teams アプリ manifest のテンプレート（`${VAR}` 入り・コミット対象） |
+| `scripts/build_teams_package.py` | manifest をレンダリングし `otto.png` からアイコンを生成して ZIP 化 |
 | `.githooks/pre-commit` | コミット時に汎用化・秘匿化・Secrets 同期・漏洩検査を実行 |
 | `.env.example` | 必要な変数の一覧（`.env` にコピーして使用） |
 | `.github/copilot-instructions.md` | レビュー担当 Copilot エージェントのカスタム指示 |
@@ -91,6 +93,22 @@ CI/CD により適用されます。ポータルの Playwright 操作は使い�
 Microsoft 365 Copilot に発行済みで、既定の「常に最新を使用」により
 `deploy.py` が作成した新バージョンが自動的に配信されます（Teams アプリ管理から
 インスタンス作成可能）。エージェントアイコンには [otto.png](otto.png) を使用します。
+
+## Teams アプリパッケージの作成（アイコン差し替え）
+
+Teams 管理センターからインスタンスを作成する際のアプリパッケージは、
+[teams/manifest.template.json](teams/manifest.template.json) と [otto.png](otto.png) から生成します。
+
+```powershell
+python scripts/build_teams_package.py
+```
+
+- `color.png`（192x192）と `outline.png`（32x32・白シルエット）を `otto.png` から自動生成
+- `${INSTANCE_IDENTITY_PRINCIPAL_ID}` は `.env` / 環境変数から解決
+- 出力 `teams/otto-teams-app.zip` は実値を含むため **Git 管理外**
+
+生成した ZIP を Teams 管理センター > アプリを管理 > アップロード から登録し、
+組織向けのアクセス許可を設定するとインスタンスを作成できます（一度きりの管理操作）。
 
 ## デプロイに必要な追加 Secrets
 
