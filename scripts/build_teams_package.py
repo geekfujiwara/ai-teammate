@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build the Teams app package for the Otto agent.
+"""Build the Teams app package for the minions agent.
 
 Renders ``teams/manifest.template.json`` (``${VAR}`` placeholders resolved from
 environment variables / ``.env``) and generates the Teams icons from
-``otto.png``:
+``minions.png``:
 
   - color icon:   192x192 PNG (full color)
   - outline icon: 32x32 PNG, white silhouette on transparency (Teams spec)
@@ -14,7 +14,7 @@ The package contains real identifiers, so it is git-ignored.
 
 Usage:
     python scripts/build_teams_package.py
-    python scripts/build_teams_package.py --output teams/otto-teams-app.zip
+    python scripts/build_teams_package.py --output teams/minions-teams-app.zip
 """
 from __future__ import annotations
 
@@ -85,8 +85,8 @@ def make_outline_icon(icon_path: Path, size: int = OUTLINE_SIZE) -> bytes:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--template", default="teams/manifest.template.json")
-    parser.add_argument("--icon", default="otto.png")
-    parser.add_argument("--output", default="teams/otto-teams-app.zip")
+    parser.add_argument("--icon", default="minions.png")
+    parser.add_argument("--output", default="teams/minions-teams-app.zip")
     parser.add_argument("--env", default=".env")
     args = parser.parse_args()
 

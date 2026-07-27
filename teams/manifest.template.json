@@ -1,8 +1,8 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.22/MicrosoftTeams.schema.json",
   "manifestVersion": "1.22",
-  "version": "1.0.1",
-  "id": "${INSTANCE_IDENTITY_PRINCIPAL_ID}",
+  "version": "1.0.0",
+  "id": "${MINIONS_IDENTITY_CLIENT_ID}",
   "developer": {
     "name": "Geek Fujiwara",
     "websiteUrl": "https://www.geekfujiwara.com",
@@ -10,26 +10,26 @@
     "termsOfUseUrl": "https://www.geekfujiwara.com"
   },
   "name": {
-    "short": "Otto - Geek's AI assistant",
-    "full": "Otto - Geek's AI assistant"
+    "short": "minions",
+    "full": "minions - Geek's AI assistant team"
   },
   "description": {
-    "short": "出張調整、会議設定、スケジュール最適化を行う利用者専属の AI 秘書エージェント。",
-    "full": "Executive Assistant Agent は、利用者専属の AI 秘書として活動するエージェントです。Outlook の予定表や組織情報を活用し、会議の日程調整、参加者とのスケジュール確認、出張計画の作成、移動時間を考慮した予定最適化を支援します。また、優先度や空き時間を考慮したスケジュール提案を行い、利用者が重要な業務に集中できるようサポートします。"
+    "short": "会議調整・出張準備・スケジュール最適化を支援する AI 秘書エージェント。",
+    "full": "minions は Executive Assistant Agent として、Outlook の予定表や組織情報を活用し、会議の日程調整、参加者とのスケジュール確認、出張計画の作成、移動時間を考慮した予定最適化を支援します。Teams で会話を開始すると、利用者ごとに専用のエージェントセッションが作成されます。"
   },
   "icons": {
     "color": "color.png",
     "outline": "outline.png"
   },
-  "accentColor": "#4464ee",
+  "accentColor": "#f5c518",
   "validDomains": [],
   "webApplicationInfo": {
-    "id": "${INSTANCE_IDENTITY_PRINCIPAL_ID}",
+    "id": "${MINIONS_IDENTITY_CLIENT_ID}",
     "resource": "api://www.geekfujiwara.com"
   },
   "bots": [
     {
-      "botId": "${INSTANCE_IDENTITY_PRINCIPAL_ID}",
+      "botId": "${MINIONS_IDENTITY_CLIENT_ID}",
       "scopes": [
         "personal",
         "team",
@@ -37,13 +37,34 @@
         "copilot"
       ],
       "supportsFiles": true,
-      "isNotificationOnly": false
+      "isNotificationOnly": false,
+      "commandLists": [
+        {
+          "scopes": [
+            "personal"
+          ],
+          "commands": [
+            {
+              "title": "はじめる",
+              "description": "自分専用のエージェントセッションを開始する"
+            },
+            {
+              "title": "会議を調整",
+              "description": "参加者の空き時間を確認して会議を設定する"
+            },
+            {
+              "title": "出張を計画",
+              "description": "移動時間を考慮した出張計画を作成する"
+            }
+          ]
+        }
+      ]
     }
   ],
   "copilotAgents": {
     "customEngineAgents": [
       {
-        "id": "${INSTANCE_IDENTITY_PRINCIPAL_ID}",
+        "id": "${MINIONS_IDENTITY_CLIENT_ID}",
         "type": "bot",
         "disclaimer": {
           "text": "This agent uses AI. Please verify important information."

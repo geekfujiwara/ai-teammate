@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render agents/Otto/agent.template.yaml into a concrete agent.yaml.
+"""Render agents/minions/agent.template.yaml into a concrete agent.yaml.
 
 Placeholders use ${VAR} syntax and are substituted from environment variables.
 Fails fast if any required variable is missing so secrets are never left as
@@ -7,8 +7,8 @@ literal placeholders in the deployed manifest.
 
 Usage:
     python scripts/render.py \
-        --template agents/Otto/agent.template.yaml \
-        --output agents/Otto/agent.yaml
+        --template agents/minions/agent.template.yaml \
+        --output agents/minions/agent.yaml
 """
 from __future__ import annotations
 
@@ -19,19 +19,6 @@ import sys
 from pathlib import Path
 
 PLACEHOLDER = re.compile(r"\$\{([A-Z0-9_]+)\}")
-
-REQUIRED_VARS = [
-    "AZURE_SUBSCRIPTION_ID",
-    "AZURE_RESOURCE_GROUP",
-    "AZURE_AI_ACCOUNT",
-    "AZURE_AI_PROJECT",
-    "INSTANCE_IDENTITY_PRINCIPAL_ID",
-    "INSTANCE_IDENTITY_CLIENT_ID",
-    "BLUEPRINT_PRINCIPAL_ID",
-    "BLUEPRINT_CLIENT_ID",
-    "BLUEPRINT_ID",
-    "AGENT_GUID",
-]
 
 
 def render(template_text: str) -> str:
@@ -58,12 +45,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--template",
-        default="agents/Otto/agent.template.yaml",
+        default="agents/minions/agent.template.yaml",
         help="Path to the template YAML.",
     )
     parser.add_argument(
         "--output",
-        default="agents/Otto/agent.yaml",
+        default="agents/minions/agent.yaml",
         help="Path to write the rendered YAML.",
     )
     args = parser.parse_args()

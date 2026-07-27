@@ -1,4 +1,4 @@
-name: Deploy Otto agent to Foundry
+name: Deploy minions agent to Foundry
 
 # On push to main (after PR review/merge): render the manifest from GitHub
 # Secrets, then deploy a new agent version to the Foundry project.
@@ -20,7 +20,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: deploy-otto
+  group: deploy-minions
   cancel-in-progress: false
 
 jobs:
@@ -35,7 +35,6 @@ jobs:
       INSTANCE_IDENTITY_CLIENT_ID: ${{ secrets.INSTANCE_IDENTITY_CLIENT_ID }}
       BLUEPRINT_PRINCIPAL_ID: ${{ secrets.BLUEPRINT_PRINCIPAL_ID }}
       BLUEPRINT_CLIENT_ID: ${{ secrets.BLUEPRINT_CLIENT_ID }}
-      BLUEPRINT_ID: ${{ secrets.BLUEPRINT_ID }}
       AGENT_GUID: ${{ secrets.AGENT_GUID }}
     steps:
       - uses: actions/checkout@v4
@@ -44,14 +43,14 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - name: Render agent.yaml from template + secrets
-        run: python scripts/render.py --template agents/Otto/agent.template.yaml --output agents/Otto/agent.yaml
+        run: python scripts/render.py --template agents/minions/agent.template.yaml --output agents/minions/agent.yaml
       - name: Validate YAML
-        run: python -c "import yaml; yaml.safe_load(open('agents/Otto/agent.yaml',encoding='utf-8')); print('agent.yaml is valid YAML')"
+        run: python -c "import yaml; yaml.safe_load(open('agents/minions/agent.yaml',encoding='utf-8')); print('agent.yaml is valid YAML')"
       - name: Upload rendered manifest
         uses: actions/upload-artifact@v4
         with:
-          name: otto-agent-manifest
-          path: agents/Otto/agent.yaml
+          name: minions-agent-manifest
+          path: agents/minions/agent.yaml
           retention-days: 7
 
   deploy:
@@ -73,7 +72,6 @@ jobs:
       INSTANCE_IDENTITY_CLIENT_ID: ${{ secrets.INSTANCE_IDENTITY_CLIENT_ID }}
       BLUEPRINT_PRINCIPAL_ID: ${{ secrets.BLUEPRINT_PRINCIPAL_ID }}
       BLUEPRINT_CLIENT_ID: ${{ secrets.BLUEPRINT_CLIENT_ID }}
-      BLUEPRINT_ID: ${{ secrets.BLUEPRINT_ID }}
       AGENT_GUID: ${{ secrets.AGENT_GUID }}
       FOUNDRY_PROJECT_ENDPOINT: ${{ secrets.FOUNDRY_PROJECT_ENDPOINT }}
     steps:
@@ -83,7 +81,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - name: Render agent.yaml from template + secrets
-        run: python scripts/render.py --template agents/Otto/agent.template.yaml --output agents/Otto/agent.yaml
+        run: python scripts/render.py --template agents/minions/agent.template.yaml --output agents/minions/agent.yaml
       - name: Azure login (OIDC)
         uses: azure/login@v2
         with:
@@ -91,4 +89,4 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Deploy new agent version to Foundry
-        run: python scripts/deploy.py --manifest agents/Otto/agent.yaml
+        run: python scripts/deploy.py --manifest agents/minions/agent.yaml
