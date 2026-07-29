@@ -130,6 +130,8 @@ jobs:
         with:
           name: review-report
           path: .gate/review-report.md
+          # .gate is a dot directory: upload-artifact skips hidden paths by default.
+          include-hidden-files: true
           retention-days: 90
 
   render:

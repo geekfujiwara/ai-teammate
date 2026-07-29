@@ -122,6 +122,8 @@ jobs:
         with:
           name: gate-verdict-${{ inputs.gate }}
           path: .gate/
+          # .gate is a dot directory: upload-artifact skips hidden paths by default.
+          include-hidden-files: true
           retention-days: 7
 
       - name: Enforce the verdict
