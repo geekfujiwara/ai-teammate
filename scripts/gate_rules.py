@@ -45,6 +45,8 @@ NON_SECRET_VARS = {"AGENT_NAME", "BLUEPRINT_ID"}
 # Actions allowed in this repository (supply-chain allow list).
 ALLOWED_ACTIONS = {"actions/checkout", "actions/setup-python", "actions/setup-node",
                    "actions/upload-artifact", "actions/download-artifact", "azure/login"}
+# Jobs allowed to request `contents: write` (publishing a release needs it).
+CONTENTS_WRITE_JOBS = {"release"}
 # Untrusted event data that must never be interpolated into a `run:` block.
 UNTRUSTED = re.compile(r"\$\{\{\s*github\.event\.[^}]*"
                        r"(body|title|message|name|label|ref|head_ref)[^}]*\}\}")
@@ -206,11 +208,14 @@ def gate_security() -> list[Rule]:
         scoped = all("permissions" in (job or {}) for job in jobs.values())
         if top is None and not scoped:
             s1.findings.append(f"{rel(wf)}: no `permissions:` block (defaults are too broad).")
-        for scope in [top] + [(job or {}).get("permissions") for job in jobs.values()]:
+        named_scopes = [("workflow", top)] + [(job_id, (job or {}).get("permissions")) for job_id, job in jobs.items()]
+        for owner, scope in named_scopes:
             if scope in ("write-all", "read-all"):
                 s1.findings.append(f"{rel(wf)}: `permissions: {scope}` is too broad.")
-            if isinstance(scope, dict) and scope.get("contents") == "write":
-                s1.findings.append(f"{rel(wf)}: `contents: write` is not required by this pipeline.")
+            if isinstance(scope, dict) and scope.get("contents") == "write" and owner not in CONTENTS_WRITE_JOBS:
+                s1.findings.append(
+                    f"{rel(wf)}: `contents: write` on '{owner}' is not required by this pipeline."
+                )
 
     s2 = Rule("S2", "No pull_request_target trigger")
     for wf in workflows():

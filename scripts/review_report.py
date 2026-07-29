@@ -6,8 +6,9 @@ script folds all of them into one Markdown report so the pipeline can show a
 single consolidated view instead of one card per agent:
 
   * the report is written to the Actions job summary (per run view), and
-  * the same text is posted as a "deployment note" comment so past deployments
-    can be read as a chronological list on one GitHub page.
+  * the same text becomes the release notes of the GitHub release created for
+    the deployed agent version, so past deployments can be read as a
+    chronological list on the Releases page.
 
 Usage:
     python scripts/review_report.py --verdict-dir .gate --out .gate/review-report.md
