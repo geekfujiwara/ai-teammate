@@ -20,6 +20,9 @@ auth-token.json
 *.token.json
 a365.log
 
+# Review gate reports produced by scripts/gate_rules.py (CI artifacts)
+.gate/
+
 # Python
 .venv/
 __pycache__/
