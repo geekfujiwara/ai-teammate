@@ -197,6 +197,9 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    outputs:
+      version: ${{ steps.deploy.outputs.version }}
+      agent-id: ${{ steps.deploy.outputs.agent-id }}
     env:
       AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       AZURE_RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
@@ -235,21 +238,23 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Deploy a new agent version to Foundry
+        id: deploy
         run: python scripts/deploy.py --manifest agents/kobito/agent.yaml
 
-  deployment-note:
-    name: 9. Deployment note の記録
+  release:
+    name: 9. リリースの記録
     needs: [review-report, deploy]
-    if: ${{ always() }}
+    if: ${{ needs.deploy.result == 'success' }}
     runs-on: ubuntu-latest
-    # Appends the consolidated review result to a single long-lived issue, so
-    # every past deployment can be read as one chronological list on GitHub.
+    # Every deployed Foundry agent version is published as a GitHub release, so
+    # the deployment history and its review result live on the Releases page
+    # instead of polluting the issue tracker.
     permissions:
-      contents: read
-      issues: write
+      contents: write
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      DEPLOY_RESULT: ${{ needs.deploy.result }}
+      AGENT_VERSION: ${{ needs.deploy.outputs.version }}
+      AGENT_ID: ${{ needs.deploy.outputs.agent-id }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Check out the repository
@@ -261,29 +266,25 @@ jobs:
           name: review-report
           path: .gate
 
-      - name: Compose the deployment note
+      - name: Compose the release notes
         run: |
           subject=$(git log -1 --pretty=%s | tr -d '\r')
           {
-            echo "### $(date -u '+%Y-%m-%d %H:%M UTC') / \`${GITHUB_SHA:0:7}\` / deploy: \`$DEPLOY_RESULT\`"
-            echo ""
-            echo "- コミット: $subject"
+            echo "- エージェント: \`$AGENT_ID\`"
+            echo "- コミット: \`${GITHUB_SHA:0:7}\` $subject"
             echo "- 実行: [run #${GITHUB_RUN_NUMBER}]($RUN_URL) (by @${GITHUB_ACTOR})"
             echo ""
             cat .gate/review-report.md
-          } > note.md
-          cat note.md >> "$GITHUB_STEP_SUMMARY"
+          } > notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Append the note to the deployment notes issue
+      - name: Publish the release
         run: |
-          label=deployment-note
-          title="Deployment notes - kobito"
-          gh label create "$label" --color 0e8a16 --description "Consolidated review and deploy history" || true
-          number=$(gh issue list --label "$label" --state open --limit 1 --json number --jq '.[0].number')
-          if [ -z "$number" ]; then
-            url=$(gh issue create --title "$title" --label "$label" \
-              --body "kobito のデプロイごとに、5 つのレビューエージェントの集約結果を追記します。")
-            number=${url##*/}
+          tag="agent-v${AGENT_VERSION}"
+          title="kobito agent v${AGENT_VERSION}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "$title" --notes-file notes.md
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "$title" --notes-file notes.md
           fi
-          gh issue comment "$number" --body-file note.md
-          echo "Deployment note: $(gh issue view "$number" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Release: $(gh release view "$tag" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"

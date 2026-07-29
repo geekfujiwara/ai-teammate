@@ -77,6 +77,13 @@ def main() -> int:
         # Teams — no Playwright / portal step required.
         print("Active version selector 'always use latest' serves this version to Teams/M365.")
 
+        # Expose the version so the workflow can tag the GitHub release with it.
+        github_output = os.environ.get("GITHUB_OUTPUT")
+        if github_output:
+            with open(github_output, "a", encoding="utf-8") as handle:
+                handle.write(f"version={version.version}\n")
+                handle.write(f"agent-id={version.id}\n")
+
     return 0
 
 
