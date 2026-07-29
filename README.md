@@ -83,9 +83,69 @@ flowchart TD
     C --> D[PR 作成]
     D --> E[Copilot レビュー + sanitization-review]
     E -->|Pass| F[main へマージ]
-    F --> G[deploy.yml: 承認後 create_version]
+    F --> G[deploy.yml: 多段の自律ゲート → create_version]
     G --> H[常に最新を使用 → Teams/M365 に自動配信]
 ```
+
+## デプロイ前の多段レビュー（カスタムプロンプト エージェント）
+
+[.github/workflows/deploy.yml](.github/workflows/deploy.yml) は、デプロイの前に
+4 つのレビューエージェントとリリース判定エージェントを **ジョブ単位** で直列実行します。
+各エージェントは [.github/prompts/](.github/prompts) のカスタムプロンプトだけで定義され、
+判定根拠は [scripts/gate_rules.py](scripts/gate_rules.py) のルールに固定されています
+（HITL 承認なし・ルールベースで自律判定）。ジョブが分かれているため、Actions の
+実行履歴では各ゲートが 1 枚のカードとして見えます。
+
+| # | ジョブ | エージェント | ルール |
+| --- | --- | --- | --- |
+| 1 | 品質チェック | `quality-inspector` | `Q1`-`Q5` YAML 妥当性・テンプレート整合・依存バージョン |
+| 2 | 汎用性チェック | `generalization-auditor` | `G1`-`G4` 実値の非混入・GitHub Secrets 経由の注入 |
+| 3 | セキュリティレビュー | `security-reviewer` | `S1`-`S6` 最小権限・サプライチェーン・インジェクション |
+| 4 | 可読性チェック | `readability-editor` | `R1`-`R5` 命名・コメント・行長 |
+| 5 | リリース判定 | `release-gatekeeper` | `A1` 4 ゲートすべて PASS で GO |
+
+共通の実行ロジックは再利用可能ワークフロー
+[.github/workflows/agent-gate.yml](.github/workflows/agent-gate.yml) にあります。
+`COPILOT_CLI_TOKEN` シークレットを設定すると、各ゲートで Copilot CLI が
+担当プロンプトを実行し、判定結果に修正手順を追記します（未設定ならルールのみで判定）。
+ローカルでも同じ判定を再現できます。
+
+```powershell
+py scripts/gate_rules.py --gate quality --out .gate/quality.json
+py scripts/gate_rules.py --gate generalization --out .gate/generalization.json
+py scripts/gate_rules.py --gate security --out .gate/security.json
+py scripts/gate_rules.py --gate readability --out .gate/readability.json
+py scripts/gate_rules.py --gate release --verdict-dir .gate
+```
+
+```mermaid
+flowchart LR
+    Q[1. quality-inspector] --> G[2. generalization-auditor]
+    G --> S[3. security-reviewer]
+    S --> R[4. readability-editor]
+    R --> A[5. release-gatekeeper]
+    A --> P[6. レビュー結果まとめ]
+    A -->|PASS| M[7. マニフェスト生成]
+    M --> D[8. Foundry へデプロイ]
+    D --> N[9. Deployment note]
+    P --> N
+    A -->|FAIL| X[デプロイ中止]
+```
+
+## レビュー結果の一覧表示（Deployment note）
+
+エージェントごとに個別に見なくてもよいように、結果は 2 か所へ集約されます。
+
+| 見たいもの | 画面 | 生成元 |
+| --- | --- | --- |
+| その実行のレビュー結果を 1 発で | Actions 実行ページの **Job Summary**（`6. レビュー結果まとめ`） | [scripts/review_report.py](scripts/review_report.py) |
+| 過去のデプロイを時系列で一覧 | `deployment-note` ラベルの **Issue**（1 本に毎回コメント追記） | `9. Deployment note の記録` ジョブ |
+
+- 集約レポートには **GO / NO-GO**、ゲート別の判定表、失敗ルール ID、全指摘（折りたたみ）、
+  コミット・実行リンク・デプロイ結果が 1 枚に収まります。
+- `6.` と `9.` は `if: always()` なので、ゲートが FAIL してデプロイが中止された実行も記録され、
+  「いつ・何が理由で止まったか」が同じ Issue の履歴で追えます。
+- 集約レポートは `review-report` アーティファクト（保持 90 日）としても残ります。
 
 ## Agent Blueprint の作成
 

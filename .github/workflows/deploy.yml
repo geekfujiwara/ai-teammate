@@ -1,18 +1,27 @@
+# Multi-stage delivery pipeline for the kobito Foundry agent.
+#
+# On push to main the change passes through four autonomous review agents and a
+# release gatekeeper before anything is deployed. Every stage is its own job, so
+# the Actions run history shows the review chain as a sequence of cards:
+#
+#   1. quality-inspector -> 2. generalization-auditor -> 3. security-reviewer
+#   -> 4. readability-editor -> 5. release-gatekeeper -> render -> deploy
+#
+# The agents are defined purely as custom prompts in .github/prompts/ and decide
+# rule based (scripts/gate_rules.py), without human-in-the-loop approval.
 name: Deploy kobito agent to Foundry
 
-# On push to main (after PR review/merge): render the manifest from GitHub
-# Secrets, then deploy a new agent version to the Foundry project.
-# The deploy job targets the `production` environment, which is configured
-# with required reviewers so a human must approve before deployment runs.
 on:
   push:
     branches: [main]
     paths:
       - "agents/**"
-      - "scripts/render.py"
-      - "scripts/deploy.py"
+      - "teams/**"
+      - "scripts/**"
       - "requirements.txt"
+      - ".github/prompts/**"
       - ".github/workflows/deploy.yml"
+      - ".github/workflows/agent-gate.yml"
   workflow_dispatch:
 
 permissions:
@@ -24,8 +33,111 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  render:
+  gate-quality:
+    name: 1. 品質チェック
+    uses: ./.github/workflows/agent-gate.yml
+    with:
+      gate: quality
+      agent: quality-inspector
+      prompt: .github/prompts/gate-quality.prompt.md
+    secrets:
+      COPILOT_CLI_TOKEN: ${{ secrets.COPILOT_CLI_TOKEN }}
+
+  gate-generalization:
+    name: 2. 汎用性チェック (GitHub Secrets)
+    needs: gate-quality
+    uses: ./.github/workflows/agent-gate.yml
+    with:
+      gate: generalization
+      agent: generalization-auditor
+      prompt: .github/prompts/gate-generalization.prompt.md
+    secrets:
+      COPILOT_CLI_TOKEN: ${{ secrets.COPILOT_CLI_TOKEN }}
+
+  gate-security:
+    name: 3. セキュリティレビュー
+    needs: gate-generalization
+    uses: ./.github/workflows/agent-gate.yml
+    with:
+      gate: security
+      agent: security-reviewer
+      prompt: .github/prompts/gate-security.prompt.md
+    secrets:
+      COPILOT_CLI_TOKEN: ${{ secrets.COPILOT_CLI_TOKEN }}
+
+  gate-readability:
+    name: 4. 可読性チェック
+    needs: gate-security
+    uses: ./.github/workflows/agent-gate.yml
+    with:
+      gate: readability
+      agent: readability-editor
+      prompt: .github/prompts/gate-readability.prompt.md
+    secrets:
+      COPILOT_CLI_TOKEN: ${{ secrets.COPILOT_CLI_TOKEN }}
+
+  gate-release:
+    name: 5. リリース判定 (自律ゲート)
+    needs: [gate-quality, gate-generalization, gate-security, gate-readability]
+    uses: ./.github/workflows/agent-gate.yml
+    with:
+      gate: release
+      agent: release-gatekeeper
+      prompt: .github/prompts/gate-release.prompt.md
+      collect-verdicts: true
+    secrets:
+      COPILOT_CLI_TOKEN: ${{ secrets.COPILOT_CLI_TOKEN }}
+
+  review-report:
+    name: 6. レビュー結果まとめ
+    needs: [gate-quality, gate-generalization, gate-security, gate-readability, gate-release]
+    if: ${{ always() }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Collect every gate verdict
+        uses: actions/download-artifact@v4
+        with:
+          pattern: gate-verdict-*
+          merge-multiple: true
+          path: .gate
+
+      - name: Build the consolidated review report
+        run: |
+          python scripts/review_report.py \
+            --verdict-dir .gate \
+            --out .gate/review-report.md
+
+      - name: Publish the report to the run summary
+        run: |
+          {
+            echo "# kobito デプロイ レビュー結果"
+            echo ""
+            cat .gate/review-report.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the consolidated report
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-report
+          path: .gate/review-report.md
+          retention-days: 90
+
+  render:
+    name: 7. マニフェスト生成
+    needs: gate-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
     env:
       AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       AZURE_RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
@@ -37,17 +149,32 @@ jobs:
       BLUEPRINT_CLIENT_ID: ${{ secrets.BLUEPRINT_CLIENT_ID }}
       AGENT_GUID: ${{ secrets.AGENT_GUID }}
       A365_AGENT_BLUEPRINT_ID: ${{ secrets.A365_AGENT_BLUEPRINT_ID }}
+      BOT_IDENTITY_CLIENT_ID: ${{ secrets.BOT_IDENTITY_CLIENT_ID }}
+      BOT_NAME: ${{ secrets.BOT_NAME }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt
-      - name: Render agent.yaml from template + secrets
-        run: python scripts/render.py --template agents/kobito/agent.template.yaml --output agents/kobito/agent.yaml
-      - name: Validate YAML
-        run: python -c "import yaml; yaml.safe_load(open('agents/kobito/agent.yaml',encoding='utf-8')); print('agent.yaml is valid YAML')"
-      - name: Upload rendered manifest
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Render agent.yaml from the template and secrets
+        run: |
+          python scripts/render.py \
+            --template agents/kobito/agent.template.yaml \
+            --output agents/kobito/agent.yaml
+
+      - name: Validate the rendered manifest
+        run: |
+          python -c "import yaml;yaml.safe_load(open('agents/kobito/agent.yaml',encoding='utf-8'))"
+          echo "agent.yaml is valid YAML"
+
+      - name: Upload the rendered manifest
         uses: actions/upload-artifact@v4
         with:
           name: kobito-agent-manifest
@@ -55,15 +182,19 @@ jobs:
           retention-days: 7
 
   deploy:
+    name: 8. Foundry へデプロイ
     needs: render
     runs-on: ubuntu-latest
     # Enable by setting the repository variable DEPLOY_ENABLED=true once the
     # Azure OIDC secrets (AZURE_CLIENT_ID / AZURE_TENANT_ID) and
     # FOUNDRY_PROJECT_ENDPOINT are in place.
     if: ${{ vars.DEPLOY_ENABLED == 'true' }}
-    # Review gate: the `production` environment gates this job. On plans that
-    # support it, add required reviewers to make deployment wait for approval.
+    # The `production` environment scopes the deployment secrets. Approval is no
+    # longer expected here: the autonomous gate chain above is the review gate.
     environment: production
+    permissions:
+      contents: read
+      id-token: write
     env:
       AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       AZURE_RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
@@ -77,18 +208,80 @@ jobs:
       A365_AGENT_BLUEPRINT_ID: ${{ secrets.A365_AGENT_BLUEPRINT_ID }}
       FOUNDRY_PROJECT_ENDPOINT: ${{ secrets.FOUNDRY_PROJECT_ENDPOINT }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt
-      - name: Render agent.yaml from template + secrets
-        run: python scripts/render.py --template agents/kobito/agent.template.yaml --output agents/kobito/agent.yaml
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Render agent.yaml from the template and secrets
+        run: |
+          python scripts/render.py \
+            --template agents/kobito/agent.template.yaml \
+            --output agents/kobito/agent.yaml
+
       - name: Azure login (OIDC)
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      - name: Deploy new agent version to Foundry
+
+      - name: Deploy a new agent version to Foundry
         run: python scripts/deploy.py --manifest agents/kobito/agent.yaml
+
+  deployment-note:
+    name: 9. Deployment note の記録
+    needs: [review-report, deploy]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    # Appends the consolidated review result to a single long-lived issue, so
+    # every past deployment can be read as one chronological list on GitHub.
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      DEPLOY_RESULT: ${{ needs.deploy.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Download the consolidated report
+        uses: actions/download-artifact@v4
+        with:
+          name: review-report
+          path: .gate
+
+      - name: Compose the deployment note
+        run: |
+          subject=$(git log -1 --pretty=%s | tr -d '\r')
+          {
+            echo "### $(date -u '+%Y-%m-%d %H:%M UTC') / \`${GITHUB_SHA:0:7}\` / deploy: \`$DEPLOY_RESULT\`"
+            echo ""
+            echo "- コミット: $subject"
+            echo "- 実行: [run #${GITHUB_RUN_NUMBER}]($RUN_URL) (by @${GITHUB_ACTOR})"
+            echo ""
+            cat .gate/review-report.md
+          } > note.md
+          cat note.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Append the note to the deployment notes issue
+        run: |
+          label=deployment-note
+          title="Deployment notes - kobito"
+          gh label create "$label" --color 0e8a16 --description "Consolidated review and deploy history" || true
+          number=$(gh issue list --label "$label" --state open --limit 1 --json number --jq '.[0].number')
+          if [ -z "$number" ]; then
+            url=$(gh issue create --title "$title" --label "$label" \
+              --body "kobito のデプロイごとに、5 つのレビューエージェントの集約結果を追記します。")
+            number=${url##*/}
+          fi
+          gh issue comment "$number" --body-file note.md
+          echo "Deployment note: $(gh issue view "$number" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
