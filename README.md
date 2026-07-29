@@ -36,7 +36,7 @@ Teams / Microsoft 365 Copilot に公開するためのリポジトリです。
 | `FOUNDRY_PROJECT_ENDPOINT` | ○ | Foundry プロジェクトのエンドポイント |
 | `INSTANCE_IDENTITY_PRINCIPAL_ID` / `INSTANCE_IDENTITY_CLIENT_ID` | ○ | エージェントのマネージド ID |
 | `BLUEPRINT_PRINCIPAL_ID` / `BLUEPRINT_CLIENT_ID` / `AGENT_GUID` | ○ | blueprint とエージェントの識別子 |
-| `KOBITO_IDENTITY_CLIENT_ID` / `KOBITO_BOT_NAME` | ○ | Teams 公開（botId / Bot Service 名） |
+| `BOT_IDENTITY_CLIENT_ID` / `BOT_NAME` | ○ | Teams 公開（botId / Bot Service 名） |
 | `A365_AGENT_BLUEPRINT_ID` | ○ | Agent 365 の Agent Identity Blueprint（GUID）。設定するとインストールごとに専用の Entra Agent ID を持つインスタンスが作られる |
 | `AGENT_NAME` / `BLUEPRINT_ID` | — | 公開識別子（`kobito`）。秘匿対象外 |
 
@@ -132,13 +132,13 @@ python scripts/create_blueprint.py --name kobito
 python scripts/create_instance.py --name kobito --mode blueprint --blueprint-id kobito
 
 # 3. Azure Bot Service（msaAppId = エージェントの instance identity client id）
-az bot create --resource-group $env:AZURE_RESOURCE_GROUP --name $env:KOBITO_BOT_NAME `
-  --app-type SingleTenant --appid $env:KOBITO_IDENTITY_CLIENT_ID --tenant-id $env:AZURE_TENANT_ID `
+az bot create --resource-group $env:AZURE_RESOURCE_GROUP --name $env:BOT_NAME `
+  --app-type SingleTenant --appid $env:BOT_IDENTITY_CLIENT_ID --tenant-id $env:AZURE_TENANT_ID `
   --endpoint "$env:FOUNDRY_PROJECT_ENDPOINT/agents/kobito/endpoint/protocols/activityprotocol?api-version=2025-11-15-preview" `
   --sku S1
 
 # 4. Teams チャネルを有効化
-az bot msteams create --resource-group $env:AZURE_RESOURCE_GROUP --name $env:KOBITO_BOT_NAME
+az bot msteams create --resource-group $env:AZURE_RESOURCE_GROUP --name $env:BOT_NAME
 
 # 5. Teams アプリパッケージ（アイコンは kobito.png）
 python scripts/build_teams_package.py
